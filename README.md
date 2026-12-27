@@ -1,124 +1,126 @@
+[English](README.md) · [Русский](README.ru.md)
+
 # Thunderstore MCP
 
-Сервер [API Thunderstore](https://thunderstore.io/api/docs/) на Python MCP SDK и stdio. По умолчанию доступны 27 инструментов публичного чтения без токена. При индивидуальном включении всех операций доступны 59 инструментов: 56 прямых вызовов API и три вспомогательных (`search_mods`, `list_versions`, `get_dependencies`).
+Access the [Thunderstore API](https://thunderstore.io/api/docs/) over stdio using the Python MCP SDK. The default configuration exposes 27 public read tools without credentials. Enabling every operation individually gives 59 tools: 56 API calls plus `search_mods`, `list_versions` and `get_dependencies`.
 
-**[Таблица всех методов, путей, прав и ограничений](COVERAGE.md)** · [Снимок Swagger](openapi.json) · [Актуальная спецификация](https://thunderstore.io/api/docs/?format=openapi)
+**[Connect agents and clients](clients/README.md)** · [Configuration templates](clients/) · [Methods, permissions and limitations](COVERAGE.md) · [Swagger snapshot](openapi.json) · [Live specification](https://thunderstore.io/api/docs/?format=openapi)
 
-| Область | GET | POST | DELETE | Всего |
+| Scope | GET | POST | DELETE | Total |
 |---|---:|---:|---:|---:|
 | `/api/experimental/` | 24 | 20 | 1 | 45 |
 | `/api/v1/` | 5 | 2 | 0 | 7 |
 | `/c/{community_identifier}/api/v1/` | 3 | 1 | 0 | 4 |
-| Всего (53 пути) | 32 | 23 | 1 | 56 |
+| Total (53 paths) | 32 | 23 | 1 | 56 |
 
-## Установка и запуск
+## Install and run
 
-Нужны Python 3.11+ и [uv](https://docs.astral.sh/uv/). В каталоге проекта:
+Use Python 3.11+ and [uv](https://docs.astral.sh/uv/). From the repository root:
 
 ```sh
 uv sync --locked
-uv run --no-sync thunderstore-mcp
+uv run --no-sync thunderstore-mcp --public
 ```
 
-Сервер ожидает сообщения MCP на stdin. Для остановки вручную нажмите Ctrl+C. При обычной работе клиент сам запускает процесс. Вариант без uv: создайте окружение `python3 -m venv .venv`, затем выполните `.venv/bin/python -m pip install .` и `.venv/bin/thunderstore-mcp`.
+The server waits for MCP messages on stdin. Press Ctrl+C to stop a manual run. Normally the client starts the process. Without uv, run `python3 -m venv .venv`, `.venv/bin/python -m pip install .` and `.venv/bin/thunderstore-mcp`.
 
-## Настройка клиента
+## Client configuration
 
-После установки замените путь на абсолютный путь к исполняемому файлу из окружения. Пример для клиентов с конфигурацией `mcpServers`:
+Replace the path with the absolute path to the installed executable. For clients using `mcpServers`:
 
 ```json
 {
   "mcpServers": {
     "thunderstore": {
       "command": "/absolute/path/ThunderstoreMCP/.venv/bin/thunderstore-mcp",
-      "args": []
+      "args": ["--public"]
     }
   }
 }
 ```
 
-В Windows используйте `.venv/Scripts/thunderstore-mcp.exe`. Перезапустите клиент и попросите его: «Найди BepInExPack_x86 для atomicrops, покажи версии и прямые зависимости последней версии».
+On Windows use `.venv/Scripts/thunderstore-mcp.exe`. Refresh the client's server list and ask: “Find BepInExPack_x86 for atomicrops and show its versions and direct dependencies for the latest release.” `--public` ignores even an inherited `THUNDERSTORE_PRIVATE_DIR`. Remove it only when deliberately configuring private access below. See the [client guide](clients/README.md) for OpenCode, Hermes, Claude, Codex, editors, other clients and launch checks.
 
-## Совместимые инструменты поиска и чтения
+## Compatible search and read tools
 
-| Имя | Аргументы | Результат |
-| --- | --- | --- |
-| `list_communities` | `cursor?` | Сообщества и их `identifier` |
-| `list_categories` | `community`, `cursor?` | Названия категорий и `slug` |
-| `search_mods` | `community`, `query`, `offset?`, `limit?` | Совпадения по подстроке в полном имени или описании последней версии без учёта регистра |
-| `get_package` | `namespace`, `name` | Метаданные, `latest` и `community_listings` |
-| `list_versions` | `community`, `namespace`, `name`, `offset?`, `limit?` | Номера версий, даты, загрузки и признак активности в порядке индекса |
-| `get_version` | `namespace`, `name`, `version` | Данные конкретного релиза, включая `download_url` |
-| `get_dependencies` | `namespace`, `name`, `version?` | Прямые зависимости указанной или последней версии в формате Thunderstore |
+| Name | Arguments | Result |
+|---|---|---|
+| `list_communities` | `cursor?` | Communities and their `identifier` |
+| `list_categories` | `community`, `cursor?` | Category names and `slug` values |
+| `search_mods` | `community`, `query`, `offset?`, `limit?` | Case-insensitive substring matches in full names or latest descriptions |
+| `get_package` | `namespace`, `name` | Metadata, `latest` and `community_listings` |
+| `list_versions` | `community`, `namespace`, `name`, `offset?`, `limit?` | Version numbers, dates, downloads and active status in index order |
+| `get_version` | `namespace`, `name`, `version` | Release details including `download_url` |
+| `get_dependencies` | `namespace`, `name`, `version?` | Direct dependency strings for the specified or latest version |
 
-`?` означает необязательный параметр. Для `community` используйте `identifier`. Сохраняйте регистр `namespace` и `name` из поиска. Пример аргументов `get_version`:
+`?` means optional. Use the `identifier` for `community`. Preserve the case of `namespace` and `name` from search results. Example `get_version` arguments:
 
 ```json
 {"namespace":"BepInEx","name":"BepInExPack_x86","version":"5.4.2100"}
 ```
 
-## Доступ
+## Access
 
-Частные запросы и все POST/DELETE скрыты по умолчанию. Для них требуется POSIX, приватный каталог с режимом `0700` и `settings.json` с режимом `0600`, принадлежащие пользователю сервера. Не давайте модели, оболочке агента или другим MCP-инструментам доступ к этому каталогу. Если клиент может выполнять команды с правами сервера, изолируйте его отдельной учётной записью. Доверяйте только проверенным клиентам: частные GET могут возвращать сведения о пользователе и командах.
+Private calls and all POST/DELETE tools are hidden by default. They require POSIX, an owner-only directory (`0700`) and `settings.json` (`0600`), both owned by the server user. Keep the directory out of reach of the model, agent shell and other MCP tools. If your client can execute commands as the server user, isolate it under a different account. Private GET calls can disclose profile and team information; use only trusted clients.
 
-1. Создайте выделенный каталог вне репозитория и файловой области клиента. Укажите **только его абсолютный путь** в `env` записи сервера: `{"THUNDERSTORE_PRIVATE_DIR":"/absolute/private/directory"}`. Секреты в аргументы, клиент, чат и переменные окружения не передавайте.
-2. Локально создайте `settings.json`. Минимальный пример без учётных данных: `{"enabled":["render_markdown"]}`. Перечисляйте только нужные имена из таблицы; группового включения нет. Изменения настроек применяются при перезапуске.
-3. Для каждого включённого инструмента передавайте `confirm` с его точным именем. У POST и DELETE дополнительно требуется локальный одноразовый файл согласия, описанный ниже.
+1. Create a dedicated directory outside the repository and the client's file access scope. Set **only its absolute path** in the server entry's `env`: `{"THUNDERSTORE_PRIVATE_DIR":"/absolute/private/directory"}`. Keep secrets out of arguments, client settings, chats and environment variables.
+2. Create `settings.json` locally. Minimal credential-free example: `{"enabled":["render_markdown"]}`. List only the individual tool names you need from the coverage table. There is no wildcard. Restart the server to apply changes.
+3. Each enabled tool requires `confirm` equal to its exact name. POST and DELETE also require the one-use local approval below.
 
-Значения столбца «Доступ» в таблице — требования сервера и ожидаемые права Thunderstore. Swagger глобально объявляет Basic и предупреждает о неполноте схемы. Фактические проверки зависят от маршрута и роли.
+The access column describes local requirements and expected Thunderstore privileges. Swagger declares Basic globally and warns that the schema is incomplete. Actual authorization depends on the route and role.
 
-| Доступ | Поля `settings.json` и ограничения |
+| Access | `settings.json` fields and restrictions |
 |---|---|
-| `public` | Авторизация не передаётся. POST всё равно требует разрешения. |
-| `local` | Профиль: `profile_key` (UUID) или последний созданный ключ в памяти. Без заголовка авторизации. |
-| `user` | `session` (Session) или `token` сервисной учётной записи (Bearer). Активная сессия приоритетна. |
-| `editor`, `moderator`, `publisher`, `channel` | Как `user`, плюс права на редактирование пакета, модерацию сообщества, публикацию от команды или обновление канала соответственно. |
-| `session` | Только сессия, включая полученную при входе. `auth/delete/` отзывает сессию. Удаление аккаунта в OpenAPI отсутствует. После отзыва удалите старое значение из настроек. |
-| `oauth` | `oauth_secret` доверенного клиента (TS-Secret), `code` и `redirect_uri` начатого вне MCP входа. `provider` — аргумент инструмента. |
-| `overwolf` | `overwolf_jwt`. Оба способа входа оставляют полученную сессию только в памяти процесса. |
-| `basic` | `username` и `password` для Basic на маршрутах рейтинга v1. |
-| `bot` | Готовый `bot_jwt` с `kid` и данными пакета и пользователя. Проверьте назначение JWT локально до согласия. Требуются права бота и Discord-пользователя. |
+| `public` | No authorization header. POST still requires approval. |
+| `local` | Profile: `profile_key` (UUID) or the last key created in memory. No authorization header. |
+| `user` | `session` (Session) or service account `token` (Bearer). Active session takes precedence. |
+| `editor`, `moderator`, `publisher`, `channel` | As for `user`, plus permission to edit packages, moderate a community, publish for a team or update a channel, respectively. |
+| `session` | Session only, including one obtained at login. `auth/delete/` revokes the session. OpenAPI has no account deletion route. Remove revoked credentials from settings. |
+| `oauth` | Trusted client `oauth_secret` (TS-Secret), `code` and `redirect_uri` from a login initiated outside MCP. Pass `provider` as a tool argument. |
+| `overwolf` | `overwolf_jwt`. Both login flows keep the returned session in process memory only. |
+| `basic` | `username` and `password` for Basic on v1 rating routes. |
+| `bot` | Pre-signed `bot_jwt` with `kid`, package and user data. Verify its target locally before approval. Bot and Discord user permissions required. |
 
-### Одноразовое подтверждение
+### One-use approval
 
-Все POST, включая рендеринг, валидацию и вход, а также DELETE требуют нового `approval.json` в приватном каталоге. Владелец вручную проверяет инструмент, активную учётную запись, целевой объект и аргументы. Пример файла для `render_markdown` (замените `0` на целое Unix-время в секундах через 1–10 минут):
-
-```json
-{"tool":"render_markdown","arguments":{"body":{"markdown":"# Пример"}},"expires_at":0}
-```
-
-Соответствующие аргументы MCP:
+Every POST, including rendering, validation and login, and every DELETE requires a new `approval.json` in the private directory. The owner should review the tool, active account, target and arguments manually. Example for `render_markdown` (replace `0` with an integer Unix timestamp in seconds 1–10 minutes in the future):
 
 ```json
-{"body":{"markdown":"# Пример"},"confirm":"render_markdown"}
+{"tool":"render_markdown","arguments":{"body":{"markdown":"# Example"}},"expires_at":0}
 ```
 
-`arguments` содержит все типизированные аргументы без `confirm` и локальных секретов. UUID пишите в каноническом формате. Для файлов добавьте на верхнем уровне `sha256` с шестнадцатеричной SHA-256 фактического файла. Режим `0600`; при проверке сервер атомарно забирает согласие и расходует его даже при несовпадении или сетевой ошибке. Проверяйте состояние до повторов, особенно после таймаута публикации. Не создавайте следующий файл до завершения предыдущего вызова.
+Matching MCP arguments:
 
-### Файлы, публикация и ответы
+```json
+{"body":{"markdown":"# Example"},"confirm":"render_markdown"}
+```
 
-- Разрешите файлы в настройках, например `"files":{"archive":"release.zip","icon":"icon.png"}`. Аргумент `file` — псевдоним (`archive` или `icon`). Только обычные файлы до 64 МиБ в этом же каталоге, режим `0600`, без ссылок. Проверяйте содержимое: оно передаётся Thunderstore. Для `validate_manifest` дополнительно задайте `namespace`. Валидаторы получают base64, профиль и схема — бинарное тело.
-- `publish_archive` **сразу публикует** архив. `body` содержит `author_name`, `communities`, `has_nsfw_content` и опционально `categories`. Сервер формирует multipart `file` + JSON `metadata`. В `submit_package` и `submit_async` нужен также `upload_uuid`, допускается `community_categories`. У асинхронного варианта проверяйте `poll_submission`.
-- `initiate_upload` сохраняет ответ с подписанными ссылками только в `upload.json` (0600). Загрузка частей в объектное хранилище выполняется вне этого MCP: PUT на внешние адреса отсутствует в Swagger и запрещён сервером. `finish_upload` принимает `body.parts` с `ETag` и `PartNumber`; `abort_upload` отменяет загрузку. Для обычной отправки одним вызовом есть `publish_archive` (deprecated).
-- `create_profile` сохраняет ключ в `profile.key`, `get_profile` — данные в `profile.bin`. Файлы результатов не перезаписываются. Перед повтором перенесите их в безопасное место. Секретные поля и подписанные ссылки фильтруются в ответах частных операций. Тела ошибок API не пересылаются клиенту.
-- Аргументы и ограничения доступны через MCP `tools/list`. Поля тела вложены в `body`. JSON-объекты возвращаются непосредственно, массивы — в `results`, пустой успех — в `status`. Рейтинг принимает `body.target_state` (`rated`/`unrated`). Это поле, фильтры frontend, multipart и способы входа сверены с [исходным кодом Thunderstore](https://github.com/thunderstore-io/Thunderstore/tree/19c0473b4bfe34625700ced42c05a7e060375cba/django/thunderstore), поскольку Swagger описывает их неполно. Установленная версия API может отличаться.
+`arguments` contains all typed arguments except `confirm` and local secrets. Use canonical UUIDs. For files add a top-level `sha256` with the hexadecimal SHA-256 digest of the actual file. Use mode `0600`. The server claims the approval atomically and consumes it even on mismatch or network failure. Check state before retrying, especially after a publishing timeout. Wait for the previous call to finish before creating another approval.
 
-## API и ограничения
+### Files, publishing and responses
 
-- Справочники: `GET /api/experimental/community/` и `GET /api/experimental/community/{community}/category/`. Передайте `next_cursor` или `previous_cursor` в `cursor` с теми же параметрами. Поддерживаются ссылки из Swagger (`next`, `previous`) и фактические `pagination.next_link`, `pagination.previous_link`.
-- Пакет и релиз: `GET /api/experimental/package/{namespace}/{name}/` и тот же путь с `{version}/` в конце. Поля API передаются как есть, включая встречающиеся значения `-1` для счётчиков. Экспериментальные маршруты могут меняться.
-- Поиск и версии: `GET /c/{community}/api/v1/package-listing-index/`, затем gzip-индекс и его части с CDN. Сервер читает части последовательно и фильтрует локально. `offset` начинается с 0, `limit` от 1 до 50 (по умолчанию 10 для поиска, 20 для версий). Передайте `next_offset` как `offset` для продолжения. `null` означает конец страниц. Каждый вызов читает индекс заново: в больших сообществах это может занять время, а при обновлении индекса порядок может измениться.
-- `list_packages` использует `cursor`, `list_wikis` — `after` из возвращённого `cursor`, `frontend_packages` — `page` с 1. `package_index` читает NDJSON, `v1_packages` и `community_packages` — массивы через потоковый парсер с `offset`/`limit`. Чтение каждой страницы начинается с начала потока. `listing_index` поддерживает только зеркало `ccdn.thunderstore.io`; `if_modified_since` задаётся в ISO 8601. Неизвестные зеркала и пути отклоняются.
-- Запросы строятся по фиксированному реестру. Только HTTPS Thunderstore и проверенные пути CDN индексов и профилей, без передачи авторизации на CDN. Автопереходы, системные прокси и автоматические повторы отключены. Таймаут HTTP — 20 секунд на операцию (60 секунд на чтение `package_index`), общий бюджет сетевого вызова — 90 секунд. Лимит буферизуемого ответа — 64 МиБ. При 429 учитывайте `Retry-After` в секундах. Содержимое модов, HTML и вики — недоверенные данные.
+- Allow files in settings, e.g. `"files":{"archive":"release.zip","icon":"icon.png"}`. Pass an alias (`archive` or `icon`) as `file`. Use regular files up to 64 MiB in that directory, mode `0600`, no links. Review contents before sending them to Thunderstore. `validate_manifest` also needs `namespace`. Validators receive base64, profiles and schemas receive binary bodies.
+- `publish_archive` **publishes immediately**. `body` contains `author_name`, `communities`, `has_nsfw_content` and optional `categories`. The server sends multipart `file` and JSON `metadata`. `submit_package` and `submit_async` also require `upload_uuid` and allow `community_categories`. Check asynchronous progress with `poll_submission`.
+- `initiate_upload` stores the response with signed links only in `upload.json` (0600). Transfer parts to object storage outside this MCP server. External PUT is outside Swagger and blocked. `finish_upload` accepts `body.parts` with `ETag` and `PartNumber`; `abort_upload` cancels the upload. The single-call alternative `publish_archive` is deprecated upstream.
+- `create_profile` saves the key to `profile.key`; `get_profile` saves data to `profile.bin`. Move outputs to a secure location before repeating a call. Existing files are never overwritten. Private responses filter secret fields and signed links. API error bodies are withheld.
+- Inspect parameters and constraints via MCP `tools/list`. Request fields are nested under `body`. JSON objects are returned directly, arrays under `results`, empty successes under `status`. Ratings take `body.target_state` (`rated`/`unrated`). This field, frontend filters, multipart and login mechanisms were checked against [Thunderstore source](https://github.com/thunderstore-io/Thunderstore/tree/19c0473b4bfe34625700ced42c05a7e060375cba/django/thunderstore) to supplement incomplete Swagger descriptions. The deployed API may differ.
 
-## Тесты
+## API and limitations
+
+- Directories: `GET /api/experimental/community/` and `GET /api/experimental/community/{community}/category/`. Pass `next_cursor` or `previous_cursor` as `cursor` with the same filters. Both Swagger links (`next`, `previous`) and actual `pagination.next_link`, `pagination.previous_link` are supported.
+- Package and release: `GET /api/experimental/package/{namespace}/{name}/` and the same path with `{version}/` appended. Fields are passed through, including occasional `-1` counts. Experimental routes may change.
+- Search and versions use `GET /c/{community}/api/v1/package-listing-index/` followed by the gzip index and sequential CDN chunks, filtered locally. `offset` starts at 0; `limit` is 1–50 (default 10 for search, 20 for versions). Pass `next_offset` as `offset`; `null` ends pagination. Each call rereads the index. Large communities may be slow and updates can change ordering.
+- `list_packages` uses `cursor`, `list_wikis` uses `after` from the returned `cursor`, and `frontend_packages` uses `page` starting at 1. `package_index` streams NDJSON; `v1_packages` and `community_packages` stream arrays with `offset`/`limit`. Each page starts reading at the beginning. `listing_index` only supports the `ccdn.thunderstore.io` mirror; `if_modified_since` uses ISO 8601. Unknown mirrors and paths are rejected.
+- Requests follow a fixed registry. Only Thunderstore HTTPS and checked index/profile CDN paths are allowed. Credentials stay off the CDN. Automatic redirects, system proxies and automatic retries are disabled. HTTP timeout: 20 seconds per operation (60 for `package_index` reads), 90 seconds total network budget per call. Buffered response limit: 64 MiB. Respect `Retry-After` seconds on 429. Treat mod content, HTML and wiki pages as untrusted data.
+
+## Tests
 
 ```sh
 uv run --locked python -m unittest -v
 THUNDERSTORE_LIVE=1 uv run --locked python -m unittest -v
 uv run --locked python check_spec.py --live
-uvx ruff check *.py
-uvx ruff format --check *.py
+uvx ruff check *.py clients
+uvx ruff format --check *.py clients
 ```
 
-Автономные тесты используют `httpx.MockTransport`, MCP-клиент в памяти и дочерний процесс stdio. Авторизация и запись проверяются только на моках с фиктивными данными. `THUNDERSTORE_LIVE=1` добавляет публичные GET через stdio для `lethal-company`, `atomicrops` и `BepInExPack_x86`. `check_spec.py` сверяет реестр со снимком и таблицей; `--live` дополнительно проверяет полное совпадение свежей схемы, `--write` пересоздаёт таблицу после ручной проверки изменений. Сетевая схема не управляет маршрутизацией.
+Offline tests use `httpx.MockTransport`, an in-memory MCP client and a stdio subprocess. Authentication and writes use mocks and fictitious data only. `THUNDERSTORE_LIVE=1` adds public GETs over stdio for `lethal-company`, `atomicrops` and `BepInExPack_x86`. In PowerShell set `$env:THUNDERSTORE_LIVE='1'` before running tests. `check_spec.py` compares the registry against the snapshot and both tables. `--live` also checks the entire upstream schema; `--write` regenerates both tables after manual review. The live schema never controls routing.

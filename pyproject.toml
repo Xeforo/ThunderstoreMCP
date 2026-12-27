@@ -8,6 +8,9 @@ dependencies = ["mcp>=1.30,<2", "httpx>=0.28,<1", "pydantic>=2.11,<3", "ijson>=3
 [project.scripts]
 thunderstore-mcp = "thunderstore_mcp:main"
 
+[dependency-groups]
+dev = ["pyyaml>=6,<7"]
+
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"

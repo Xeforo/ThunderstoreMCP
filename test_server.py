@@ -148,7 +148,9 @@ class APITests(unittest.IsolatedAsyncioTestCase):
 class StdioTests(unittest.IsolatedAsyncioTestCase):
     async def test_client(self):
         params = StdioServerParameters(
-            command=sys.executable, args=["-m", "thunderstore_mcp"]
+            command=sys.executable,
+            args=["-m", "thunderstore_mcp", "--public"],
+            env={"THUNDERSTORE_PRIVATE_DIR": "invalid-relative-path"},
         )
         async with stdio_client(params) as streams, ClientSession(*streams) as session:
             await session.initialize()
@@ -175,7 +177,7 @@ class StdioTests(unittest.IsolatedAsyncioTestCase):
     @unittest.skipUnless(os.getenv("THUNDERSTORE_LIVE") == "1", "requires network")
     async def test_live(self):
         params = StdioServerParameters(
-            command=sys.executable, args=["-m", "thunderstore_mcp"]
+            command=sys.executable, args=["-m", "thunderstore_mcp", "--public"]
         )
         async with stdio_client(params) as streams, ClientSession(*streams) as session:
             await session.initialize()

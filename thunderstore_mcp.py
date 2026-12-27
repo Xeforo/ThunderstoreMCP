@@ -1,5 +1,6 @@
 """Thunderstore tools for MCP clients."""
 
+import argparse
 import asyncio
 import gzip
 import io
@@ -239,7 +240,14 @@ async def list_versions(
 
 
 def main():
-    register(mcp, Local.load())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--public",
+        action="store_true",
+        help="Only register public reads; ignore THUNDERSTORE_PRIVATE_DIR even if inherited.",
+    )
+    options = parser.parse_args()
+    register(mcp, Local() if options.public else Local.load())
     mcp.run(transport="stdio")
 
 

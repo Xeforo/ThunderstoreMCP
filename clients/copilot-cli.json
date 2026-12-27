@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "thunderstore": {
+      "type": "local",
+      "command": "/absolute/path/ThunderstoreMCP/.venv/bin/thunderstore-mcp",
+      "args": ["--public"],
+      "tools": ["*"]
+    }
+  }
+}

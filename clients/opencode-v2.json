@@ -1,0 +1,12 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "thunderstore": {
+        "type": "local",
+        "command": ["/absolute/path/ThunderstoreMCP/.venv/bin/thunderstore-mcp", "--public"],
+        "protocol": "legacy"
+      }
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "context_servers": {
+    "thunderstore": {
+      "command": "/absolute/path/ThunderstoreMCP/.venv/bin/thunderstore-mcp",
+      "args": ["--public"],
+      "env": {}
+    }
+  }
+}

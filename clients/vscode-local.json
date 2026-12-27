@@ -1,0 +1,9 @@
+{
+  "servers": {
+    "thunderstore": {
+      "type": "stdio",
+      "command": "/absolute/path/ThunderstoreMCP/.venv/bin/thunderstore-mcp",
+      "args": ["--public"]
+    }
+  }
+}
