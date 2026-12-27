@@ -1,9 +1,9 @@
 [project]
 name = "thunderstore-mcp"
-version = "0.1.0"
-description = "Read-only Thunderstore MCP server over stdio"
+version = "0.2.0"
+description = "Thunderstore MCP server over stdio with opt-in writes"
 requires-python = ">=3.11"
-dependencies = ["mcp>=1.12,<2", "httpx>=0.27,<1"]
+dependencies = ["mcp>=1.30,<2", "httpx>=0.28,<1", "pydantic>=2.11,<3", "ijson>=3.3,<4"]
 
 [project.scripts]
 thunderstore-mcp = "thunderstore_mcp:main"
@@ -13,4 +13,4 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-py-modules = ["thunderstore_mcp"]
+py-modules = ["thunderstore_mcp", "ts_routes", "ts_client", "ts_local"]

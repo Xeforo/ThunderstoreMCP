@@ -1,9 +1,10 @@
-"""Read-only Thunderstore tools for MCP clients."""
+"""Thunderstore tools for MCP clients."""
 
 import asyncio
 import gzip
 import io
 import json
+import logging
 import zlib
 from contextlib import asynccontextmanager
 from typing import Annotated, Any
@@ -14,10 +15,15 @@ from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
+from ts_client import checked_blob, register
+from ts_local import Denied, Local
+
 ROOT = "https://thunderstore.io"
 API = ROOT + "/api/experimental"
 MAX_BYTES = 64 * 1024 * 1024
-mcp = FastMCP("Thunderstore")
+mcp = FastMCP("Thunderstore", log_level="WARNING")
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
 READ = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=True)
 Slug = Annotated[str, Field(pattern=r"^[a-zA-Z0-9_-]+$", max_length=128)]
 Version = Annotated[str, Field(pattern=r"^[0-9]+\.[0-9]+\.[0-9]+$", max_length=64)]
@@ -34,12 +40,17 @@ class APIError(RuntimeError):
 @asynccontextmanager
 async def connection():
     try:
-        async with asyncio.timeout(90), httpx.AsyncClient(timeout=20) as client:
+        async with (
+            asyncio.timeout(90),
+            httpx.AsyncClient(timeout=20, trust_env=False) as client,
+        ):
             yield client
     except (TimeoutError, httpx.TimeoutException) as exc:
         raise APIError("Thunderstore request timed out") from exc
     except httpx.HTTPError as exc:
         raise APIError("Thunderstore connection failed") from exc
+    except Denied as exc:
+        raise APIError(str(exc)) from None
     except (
         KeyError,
         TypeError,
@@ -60,11 +71,11 @@ async def fetch(client, url, expected, params=None, redirect=False):
         raise APIError("Unexpected Thunderstore download host")
     async with client.stream("GET", url, params=params) as response:
         if redirect and response.status_code == 302:
-            location = response.headers["location"]
+            location = checked_blob("listing_index", response.headers["location"])
         else:
             if not response.is_success:
                 retry = response.headers.get("retry-after")
-                hint = f"; Retry-After: {retry}" if retry else ""
+                hint = f"; Retry-After: {retry}" if retry and retry.isdigit() else ""
                 raise APIError(f"Thunderstore HTTP {response.status_code}{hint}")
             raw = bytearray()
             async for part in response.aiter_bytes():
@@ -154,7 +165,7 @@ async def listings(client, community):
     index = f"{ROOT}/c/{community}/api/v1/package-listing-index/"
     urls = await fetch(client, index, list, redirect=True)
     for url in urls:
-        for item in await fetch(client, url, list):
+        for item in await fetch(client, checked_blob("listing_index", url), list):
             if not isinstance(item["versions"], list):
                 raise APIError("Invalid Thunderstore versions")
             yield item
@@ -228,6 +239,7 @@ async def list_versions(
 
 
 def main():
+    register(mcp, Local.load())
     mcp.run(transport="stdio")
 
 

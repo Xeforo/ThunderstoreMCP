@@ -10,6 +10,7 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 import thunderstore_mcp as server
+from ts_routes import ROUTES as server_routes
 
 
 class APITests(unittest.IsolatedAsyncioTestCase):
@@ -65,16 +66,16 @@ class APITests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(latest, await server.get_dependencies("A", "B", "1.0.0"))
 
     async def test_chunks(self):
-        cdn = "https://ccdn.thunderstore.io/"
+        cdn = "https://ccdn.thunderstore.io/live/blob-storage/sha256/"
 
         def handle(req):
             path = req.url.path
             if path == "/c/game/api/v1/package-listing-index/":
-                return httpx.Response(302, headers={"location": cdn + "index"})
-            if path == "/index":
-                body = [cdn + "A", cdn + "B"]
+                return httpx.Response(302, headers={"location": cdn + "index.blob"})
+            if path.endswith("/index.blob"):
+                body = [cdn + "A.blob", cdn + "B.blob"]
             else:
-                name = path[1:]
+                name = path.split("/")[-1].split(".")[0]
                 versions = [
                     {
                         "description": "Some mod",
@@ -162,7 +163,8 @@ class StdioTests(unittest.IsolatedAsyncioTestCase):
                     "get_dependencies",
                     "list_versions",
                     "search_mods",
-                },
+                }
+                | {r.name for r in server_routes.values() if not r.private},
             )
             self.assertTrue(all(t.annotations.readOnlyHint for t in tools))
             invalid = await session.call_tool(
@@ -196,12 +198,24 @@ class StdioTests(unittest.IsolatedAsyncioTestCase):
                 (await call("list_categories", community="lethal-company"))["results"]
             )
             game = "atomicrops"
+            self.assertTrue(
+                (await call("listing_index", community_identifier=game))["chunks"]
+            )
+            self.assertTrue(
+                (await call("community_packages", community_identifier=game, limit=1))[
+                    "results"
+                ]
+            )
             hits = await call("search_mods", community=game, query="BepInExPack_x86")
             item = hits["results"][0]
             args = {"namespace": item["namespace"], "name": item["name"]}
             data = await call("get_package", **args)
             versions = await call("list_versions", community=game, **args)
             version = versions["results"][0]["version_number"]
+            self.assertIn("downloads", await call("package_metrics", **args))
+            self.assertIn(
+                "downloads", await call("version_metrics", version=version, **args)
+            )
             release = await call("get_version", version=version, **args)
             self.assertEqual(release["version_number"], version)
             self.assertEqual(
